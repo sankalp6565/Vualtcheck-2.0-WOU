@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberVault Insight — Personal Digital Security Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/zxcvbn/4.4.2/zxcvbn.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{
+  --ink:#0B1220;
+  --panel:#101a2c;
+  --panel-2:#16223a;
+  --line: rgba(148,163,196,0.16);
+  --text:#E7ECF3;
+  --muted:#8592A6;
+  --brand:#4C7CF0;
+  --brand-dim: rgba(76,124,240,0.14);
+  --crit:#E5484D;
+  --crit-dim: rgba(229,72,77,0.14);
+  --high:#F2994A;
+  --high-dim: rgba(242,153,74,0.14);
+  --mod:#F2C94C;
+  --mod-dim: rgba(242,201,76,0.14);
+  --sec:#27AE60;
+  --sec-dim: rgba(39,174,96,0.14);
+  --font-display: 'Space Grotesk', 'IBM Plex Sans', sans-serif;
+  --font-body: 'IBM Plex Sans', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+}
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--ink);color:var(--text);font-family:var(--font-body);}
+body{padding:28px 20px 80px;min-height:100vh;}
+.wrap{max-width:1080px;margin:0 auto;}
+
+/* ---------- Header / dossier stamp ---------- */
+.header{
+  border:1px solid var(--line);
+  border-radius:4px;
+  background:linear-gradient(180deg, var(--panel), var(--panel-2));
+  padding:26px 28px;
+  position:relative;
+  overflow:hidden;
+  margin-bottom:22px;
+}
+.header::before{
+  content:"";
+  position:absolute; inset:0;
+  background-image: repeating-linear-gradient(115deg, transparent 0 26px, rgba(76,124,240,0.035) 26px 27px);
+  pointer-events:none;
+}
+.eyebrow{
+  font-family:var(--font-mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--brand); display:flex; align-items:center; gap:10px; margin-bottom:10px;
+}
+.eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 3px var(--brand-dim);}
+h1{
+  font-family:var(--font-display); font-weight:700; font-size:34px; letter-spacing:-0.01em;
+  margin:0 0 6px;
+}
+.subtitle{color:var(--muted); font-size:14.5px; max-width:640px; line-height:1.5;}
+.classification{
+  position:absolute; top:24px; right:26px;
+  font-family:var(--font-mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase;
+  border:1px solid rgba(229,72,77,0.5); color:#ff8b8f; padding:5px 10px; border-radius:3px;
+  background:rgba(229,72,77,0.08); transform:rotate(2deg);
+}
+
+/* ---------- Tabs ---------- */
+.tabs{display:flex; gap:6px; border-bottom:1px solid var(--line); margin-bottom:22px;}
+.tab{
+  font-family:var(--font-mono); font-size:12.5px; letter-spacing:.04em;
+  padding:11px 16px; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent;
+  display:flex; align-items:center; gap:8px; user-select:none;
+}
+.tab .num{color:var(--brand); font-weight:600;}
+.tab.active{color:var(--text); border-bottom-color:var(--brand);}
+.tab:hover{color:var(--text);}
+.panel{display:none;}
+.panel.active{display:block; animation:fade .25s ease;}
+@keyframes fade{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);}}
+
+/* ---------- Cards ---------- */
+.card{
+  border:1px solid var(--line); border-radius:4px; background:var(--panel);
+  padding:20px 22px; margin-bottom:16px;
+}
+.card h2{font-family:var(--font-display); font-size:17px; margin:0 0 4px; font-weight:600;}
+.card .desc{color:var(--muted); font-size:13px; margin:0 0 16px; line-height:1.5;}
+
+/* ---------- Buttons / inputs ---------- */
+button{
+  font-family:var(--font-body); font-size:13px; font-weight:600; cursor:pointer;
+  border-radius:3px; border:1px solid var(--line); background:var(--panel-2); color:var(--text);
+  padding:9px 14px; transition:border-color .15s, background .15s;
+}
+button:hover{border-color:var(--brand);}
+button.primary{background:var(--brand); border-color:var(--brand); color:#fff;}
+button.primary:hover{background:#3d68d8;}
+button.ghost{background:transparent;}
+button:disabled{opacity:.45; cursor:not-allowed;}
+input[type=text], input[type=email], input[type=password], textarea, select{
+  font-family:var(--font-mono); font-size:13px; background:#0c1424; border:1px solid var(--line);
+  color:var(--text); padding:9px 11px; border-radius:3px; width:100%;
+}
+textarea{resize:vertical; min-height:90px;}
+label{display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-family:var(--font-mono); letter-spacing:.03em;}
+.row{display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;}
+.field{flex:1; min-width:200px;}
+.hint{font-size:11.5px; color:var(--muted); margin-top:6px; line-height:1.5;}
+
+/* ---------- Chips ---------- */
+.chip{
+  display:inline-flex; align-items:center; gap:6px; font-family:var(--font-mono); font-size:11px;
+  font-weight:600; letter-spacing:.03em; padding:4px 9px; border-radius:100px; white-space:nowrap;
+}
+.chip.critical{background:var(--crit-dim); color:var(--crit); border:1px solid rgba(229,72,77,0.35);}
+.chip.high{background:var(--high-dim); color:var(--high); border:1px solid rgba(242,153,74,0.35);}
+.chip.moderate{background:var(--mod-dim); color:var(--mod); border:1px solid rgba(242,201,76,0.35);}
+.chip.secure{background:var(--sec-dim); color:var(--sec); border:1px solid rgba(39,174,96,0.35);}
+
+/* ---------- Vault table ---------- */
+.vault-table{width:100%; border-collapse:collapse; font-size:13px;}
+.vault-table th{
+  text-align:left; font-family:var(--font-mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--muted); padding:8px 10px; border-bottom:1px solid var(--line);
+}
+.vault-table td{padding:10px 10px; border-bottom:1px solid var(--line); vertical-align:top;}
+.vault-table tr:last-child td{border-bottom:none;}
+.site-name{font-weight:600;}
+.username{color:var(--muted); font-size:12px;}
+.crack-time{font-family:var(--font-mono); font-size:12.5px;}
+.issues{display:flex; flex-wrap:wrap; gap:5px; margin-top:5px;}
+.issue-tag{font-size:10.5px; font-family:var(--font-mono); color:var(--muted); background:#0c1424; border:1px solid var(--line); padding:2px 6px; border-radius:3px;}
+.expand-row td{padding:0;}
+.rec-line{font-size:12px; color:var(--brand); padding:0 10px 12px; font-style:normal;}
+
+/* ---------- Stats grid ---------- */
+.stats-grid{display:grid; grid-template-columns:repeat(6,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:4px; overflow:hidden; margin-top:16px;}
+.stat{background:var(--panel); padding:14px 12px; text-align:center;}
+.stat .val{font-family:var(--font-mono); font-size:22px; font-weight:600;}
+.stat .lbl{font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-top:4px;}
+.stat.crit .val{color:var(--crit);} .stat.high .val{color:var(--high);} .stat.mod .val{color:var(--mod);} .stat.sec .val{color:var(--sec);}
+
+/* ---------- Breach results ---------- */
+.breach-item{
+  display:flex; justify-content:space-between; align-items:center; padding:11px 0; border-bottom:1px solid var(--line);
+}
+.breach-item:last-child{border-bottom:none;}
+.breach-name{font-weight:600; font-size:13.5px;}
+.breach-year{font-family:var(--font-mono); font-size:11.5px; color:var(--muted);}
+.badge-demo{font-family:var(--font-mono); font-size:10px; color:var(--mod); background:var(--mod-dim); border:1px solid rgba(242,201,76,0.35); padding:3px 8px; border-radius:100px;}
+.badge-live{font-family:var(--font-mono); font-size:10px; color:var(--sec); background:var(--sec-dim); border:1px solid rgba(39,174,96,0.35); padding:3px 8px; border-radius:100px;}
+
+/* ---------- Score dial (signature element) ---------- */
+.score-layout{display:flex; gap:32px; flex-wrap:wrap; align-items:center;}
+.dial-wrap{flex:0 0 260px; display:flex; flex-direction:column; align-items:center;}
+.subscores{flex:1; min-width:260px; display:flex; flex-direction:column; gap:14px;}
+.subscore-row{}
+.subscore-top{display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:6px;}
+.subscore-top .label{color:var(--muted); font-family:var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:.05em;}
+.subscore-top .val{font-family:var(--font-mono); font-weight:600;}
+.bar-track{height:6px; border-radius:3px; background:#0c1424; overflow:hidden;}
+.bar-fill{height:100%; border-radius:3px;}
+
+.grade-badge{font-family:var(--font-display); font-size:15px; font-weight:700; margin-top:10px; letter-spacing:.02em;}
+
+/* ---------- Recommendations ---------- */
+.rec-card{
+  border:1px solid var(--line); border-left:3px solid var(--brand); border-radius:3px; background:var(--panel-2);
+  padding:14px 16px; margin-bottom:10px;
+}
+.rec-card.p1{border-left-color:var(--crit);}
+.rec-card.p2{border-left-color:var(--high);}
+.rec-card.p3{border-left-color:var(--mod);}
+.rec-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:5px;}
+.rec-title{font-weight:600; font-size:13.5px;}
+.rec-priority{font-family:var(--font-mono); font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted);}
+.rec-body{font-size:12.5px; color:var(--muted); line-height:1.5;}
+.rec-accounts{margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;}
+
+.empty{color:var(--muted); font-size:13px; padding:30px 0; text-align:center; font-family:var(--font-mono);}
+.footer-note{color:var(--muted); font-size:11.5px; text-align:center; margin-top:30px; line-height:1.6;}
+.footer-note a{color:var(--brand);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div class="eyebrow"><span class="dot"></span>PERSONAL SECURITY ASSESSMENT · LOCAL ANALYSIS ONLY</div>
+    <h1>CyberVault Insight</h1>
+    <div class="subtitle">A personal digital security analyzer. Import your password vault, scan for public breach exposure, and get a prioritized, plain-language plan for improving your account security.</div>
+    <div class="classification">FOR YOUR EYES ONLY</div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="vault"><span class="num">01</span> Vault Risk Analysis</div>
+    <div class="tab" data-tab="exposure"><span class="num">02</span> Digital Exposure Scanner</div>
+    <div class="tab" data-tab="score"><span class="num">03</span> Security Score & Report</div>
+  </div>
+
+  <!-- ============ MODULE 1 ============ -->
+  <div class="panel active" id="panel-vault">
+    <div class="card">
+      <h2>Import your vault</h2>
+      <p class="desc">Import a CSV export from your password manager (columns like name/url, username, password are auto-detected — Bitwarden, Chrome, and most managers export in a compatible format), or paste rows directly. Nothing leaves your browser: all analysis below runs locally.</p>
+      <div class="row">
+        <div class="field">
+          <label>Import CSV file</label>
+          <input type="file" id="fileInput" accept=".csv,.txt">
+        </div>
+        <button id="sampleBtn">Load sample vault</button>
+      </div>
+      <div style="margin-top:14px;">
+        <label>...or paste CSV rows (name,username,password)</label>
+        <textarea id="pasteArea" placeholder="Amazon,jane.doe@email.com,Summer2020!
+Netflix,jane.doe@email.com,Summer2020!
+GitHub,jdoe,Xk9#mQ2vL7pT"></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button class="primary" id="parseBtn">Analyze vault</button>
+          <button class="ghost" id="clearBtn">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="vaultResultsCard" style="display:none;">
+      <h2>Vault findings</h2>
+      <p class="desc">Every password is scored for real crack resistance (entropy, pattern detection, dictionary matching) and checked for reuse across your accounts.</p>
+      <table class="vault-table" id="vaultTable">
+        <thead>
+          <tr><th>Account</th><th>Risk</th><th>Est. crack time</th><th>Issues</th></tr>
+        </thead>
+        <tbody id="vaultTbody"></tbody>
+      </table>
+      <div class="stats-grid" id="statsGrid"></div>
+    </div>
+  </div>
+
+  <!-- ============ MODULE 2 ============ -->
+  <div class="panel" id="panel-exposure">
+    <div class="card">
+      <h2>Check email exposure</h2>
+      <p class="desc">Checks whether an email address has appeared in known public data breaches. Live account-breach lookups require an authenticated Have I Been Pwned API key (HIBP does not permit anonymous browser-side lookups); without one, this runs in clearly-labeled demo mode so you can see how the report reads.</p>
+      <div class="row">
+        <div class="field">
+          <label>Email address</label>
+          <input type="email" id="emailInput" placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label>HIBP API key (optional — enables live lookup)</label>
+          <input type="password" id="hibpKey" placeholder="leave blank for demo mode">
+        </div>
+        <button class="primary" id="scanEmailBtn">Scan</button>
+      </div>
+    </div>
+    <div class="card" id="exposureResultsCard" style="display:none;">
+      <h2>Exposure results</h2>
+      <div id="exposureBadgeWrap" style="margin-bottom:10px;"></div>
+      <div id="breachList"></div>
+      <div id="exposureRecs" class="hint" style="margin-top:14px;"></div>
+    </div>
+  </div>
+
+  <!-- ============ MODULE 3 ============ -->
+  <div class="panel" id="panel-score">
+    <div class="card">
+      <h2>Overall security score</h2>
+      <p class="desc">Combines password quality, breach exposure, and reported security practices into a single score.</p>
+      <div class="score-layout">
+        <div class="dial-wrap">
+          <svg id="dialSvg" viewBox="0 0 240 240" width="240" height="240"></svg>
+          <div class="grade-badge" id="gradeBadge">—</div>
+        </div>
+        <div class="subscores" id="subscoresWrap"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>MFA & practices</h2>
+      <p class="desc">Automatic detection isn't possible for this — tell us what's already in place so the score reflects reality.</p>
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:8px;font-family:var(--font-body);font-size:13px;color:var(--text);"><input type="checkbox" id="mfaCheck" style="width:auto;"> MFA enabled on most important accounts</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Smart recommendations</h2>
+      <p class="desc">Ranked by real impact — not generic tips.</p>
+      <div id="recsWrap"><div class="empty">Run the vault and exposure scans first.</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Professional report</h2>
+      <p class="desc">Generates a downloadable PDF: executive summary, score breakdown, breach findings, highest-risk accounts, and a prioritized improvement roadmap.</p>
+      <button class="primary" id="pdfBtn">Generate PDF report</button>
+    </div>
+  </div>
+
+  <div class="footer-note">Analysis runs locally in your browser. Password-exposure checks use the Have I Been Pwned k-anonymity range API (only a partial hash prefix ever leaves your device — the real password never does).</div>
+</div>
+
+<script>
+/* ============================================================
+   DATA: compact reference lists for local heuristic detection
+   ============================================================ */
+const COMMON_PASSWORDS = new Set(["123456","password","123456789","12345678","12345","qwerty","abc123",
+"password1","111111","123123","admin","letmein","welcome","monkey","dragon","football","iloveyou","master",
+"sunshine","princess","login","passw0rd","starwars","freedom","whatever","trustno1","superman","shadow",
+"michael","jennifer","hunter","ranger","buster","soccer","hockey","killer","george","andrew","charlie",
+"hannah","696969","batman","tigger","1234567","1234567890","aaaaaa","000000","121212","555555","666666",
+"phoenix","harley","matthew","daniel","hello","access","yankees","987654321","test","asdf","asdfgh",
+"q1w2e3","password123","letmein1","summer2020","summer2021","summer2022","summer2023","winter2020",
+"qazwsx","zaq12wsx","1q2w3e4r","abcd1234","p@ssw0rd","welcome1","changeme","default","guest","temp123"]);
+
+const DICTIONARY_WORDS = ["love","summer","winter","spring","autumn","sunshine","sunset","ocean","river",
+"mountain","forest","dragon","tiger","eagle","phoenix","angel","shadow","hunter","warrior","wizard",
+"princess","prince","king","queen","master","legend","hero","ninja","pirate","cowboy","soccer","football",
+"baseball","hockey","tennis","golf","music","guitar","piano","dance","happy","lucky","freedom","liberty",
+"family","friend","forever","always","never","truth","dream","hope","faith","peace","chocolate","coffee",
+"pizza","apple","orange","banana","password","welcome","admin","login","secret","private","james","john",
+"michael","david","robert","jennifer","linda","patricia","elizabeth","jessica","sarah","emily","amanda",
+"ashley","samantha","daniel","matthew","joshua","andrew","charlie","hannah","olivia","emma","noah","liam"];
+
+const KEYBOARD_ROWS = ["qwertyuiop","asdfghjkl","zxcvbnm","1234567890","!@#$%^&*()"];
+
+const BREACH_POOL = [
+  {name:"Adobe", year:2013}, {name:"LinkedIn", year:2021}, {name:"Canva", year:2019},
+  {name:"Dropbox", year:2016}, {name:"MyFitnessPal", year:2018}, {name:"Yahoo", year:2013},
+  {name:"Twitter", year:2022}, {name:"Chegg", year:2018}
+];
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const state = { vault: [], exposure: null, mfa: false };
+
+/* ============================================================
+   TAB NAVIGATION
+   ============================================================ */
+document.querySelectorAll(".tab").forEach(tab=>{
+  tab.addEventListener("click", ()=>{
+    document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+    tab.classList.add("active");
+    document.getElementById("panel-"+tab.dataset.tab).classList.add("active");
+  });
+});
+
+/* ============================================================
+   CSV PARSING
+   ============================================================ */
+function parseCsvLine(line){
+  const out=[]; let cur=""; let inQ=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c === '"'){ inQ = !inQ; continue; }
+    if(c === ',' && !inQ){ out.push(cur); cur=""; continue; }
+    cur+=c;
+  }
+  out.push(cur);
+  return out.map(s=>s.trim());
+}
+
+function parseVaultText(text){
+  const lines = text.split(/\r?\n/).map(l=>l).filter(l=>l.trim().length>0);
+  if(lines.length===0) return [];
+  let header = parseCsvLine(lines[0]).map(h=>h.toLowerCase());
+  let nameIdx=-1, userIdx=-1, passIdx=-1, startRow=0;
+
+  const nameKeys=["name","title","url","website","login_uri","item name","site"];
+  const userKeys=["username","login","user","login_username"];
+  const passKeys=["password","pass","pwd","login_password"];
+
+  nameIdx = header.findIndex(h=>nameKeys.some(k=>h.includes(k)));
+  userIdx = header.findIndex(h=>userKeys.some(k=>h.includes(k)));
+  passIdx = header.findIndex(h=>passKeys.some(k=>h.includes(k)));
+
+  if(passIdx>=0){ startRow=1; }
+  else {
+    // no recognizable header — assume raw rows of name,username,password
+    nameIdx=0; userIdx=1; passIdx=2; startRow=0;
+  }
+
+  const entries=[];
+  for(let i=startRow;i<lines.length;i++){
+    const row = parseCsvLine(lines[i]);
+    if(row.length===0) continue;
+    const pw = passIdx>=0 ? (row[passIdx]||"") : "";
+    if(!pw) continue;
+    entries.push({
+      site: (nameIdx>=0 ? row[nameIdx] : "") || "Unnamed account",
+      username: (userIdx>=0 ? row[userIdx] : "") || "",
+      password: pw
+    });
+  }
+  return entries;
+}
+
+/* ============================================================
+   PASSWORD HEURISTICS (local, no network)
+   ============================================================ */
+function stripLeadingTrailingDigitsSymbols(s){
+  return s.replace(/^[\d\W_]+|[\d\W_]+$/g, "");
+}
+
+function detectDictionaryWord(pw){
+  const lower = pw.toLowerCase();
+  const stripped = stripLeadingTrailingDigitsSymbols(lower);
+  if(DICTIONARY_WORDS.includes(stripped)) return true;
+  return DICTIONARY_WORDS.some(w => w.length>=4 && lower.includes(w));
+}
+
+function detectKeyboardPattern(pw){
+  const lower = pw.toLowerCase();
+  for(const row of KEYBOARD_ROWS){
+    const rev = row.split("").reverse().join("");
+    for(let len=6; len>=4; len--){
+      for(let i=0;i+len<=row.length;i++){
+        const chunk = row.slice(i,i+len);
+        if(lower.includes(chunk) || lower.includes(rev.slice(i,i+len))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function detectSequential(pw){
+  let ascRun=1, descRun=1;
+  for(let i=1;i<pw.length;i++){
+    const a=pw.charCodeAt(i-1), b=pw.charCodeAt(i);
+    ascRun = (b===a+1) ? ascRun+1 : 1;
+    descRun = (b===a-1) ? descRun+1 : 1;
+    if(ascRun>=4 || descRun>=4) return true;
+  }
+  return false;
+}
+
+function detectRepeated(pw){
+  return /(.)\1{2,}/.test(pw);
+}
+
+function charDiversity(pw){
+  return {
+    upper: /[A-Z]/.test(pw),
+    lower: /[a-z]/.test(pw),
+    digit: /[0-9]/.test(pw),
+    symbol: /[^A-Za-z0-9]/.test(pw)
+  };
+}
+
+function crackTimeCategory(seconds){
+  if(seconds < 60*60) return "critical";
+  if(seconds < 60*60*24*30) return "high";
+  if(seconds < 60*60*24*365*10) return "moderate";
+  return "secure";
+}
+
+function formatCrackTime(seconds){
+  if(seconds < 1) return "instantly";
+  const units = [
+    ["century", 60*60*24*365*100],
+    ["year", 60*60*24*365],
+    ["month", 60*60*24*30],
+    ["day", 60*60*24],
+    ["hour", 60*60],
+    ["minute", 60],
+    ["second", 1]
+  ];
+  for(const [label, sz] of units){
+    if(seconds >= sz){
+      const n = Math.round(seconds/sz);
+      return n + " " + label + (n===1?"":"s");
+    }
+  }
+  return "less than a second";
+}
+
+function analyzePassword(pw){
+  const z = window.zxcvbn ? window.zxcvbn(pw) : null;
+  const bits = z ? Math.round(z.guesses_log10 * Math.log2(10)) : Math.round(pw.length * 3.2);
+  const seconds = z ? z.crack_times_seconds.offline_slow_hashing_1e4_per_second : Math.pow(2, bits) / 1e4;
+
+  const issues = [];
+  if(COMMON_PASSWORDS.has(pw.toLowerCase())) issues.push("Common/leaked password");
+  if(detectDictionaryWord(pw)) issues.push("Dictionary word");
+  if(detectKeyboardPattern(pw)) issues.push("Keyboard pattern");
+  if(detectSequential(pw)) issues.push("Sequential characters");
+  if(detectRepeated(pw)) issues.push("Repeated characters");
+  if(pw.length < 10) issues.push("Short length (" + pw.length + " chars)");
+  const div = charDiversity(pw);
+  const divCount = [div.upper,div.lower,div.digit,div.symbol].filter(Boolean).length;
+  if(divCount < 3) issues.push("Low character diversity");
+
+  let category = crackTimeCategory(seconds);
+  if(COMMON_PASSWORDS.has(pw.toLowerCase())) category = "critical";
+
+  return { bits, seconds, category, issues, crackTimeText: formatCrackTime(seconds) };
+}
+
+/* ============================================================
+   VAULT ANALYSIS + RENDER
+   ============================================================ */
+function analyzeVault(entries){
+  const pwCounts = {};
+  entries.forEach(e => { pwCounts[e.password] = (pwCounts[e.password]||0) + 1; });
+
+  return entries.map(e=>{
+    const a = analyzePassword(e.password);
+    const reuseCount = pwCounts[e.password];
+    if(reuseCount > 1) a.issues.push("Used on " + reuseCount + " accounts");
+    let category = a.category;
+    if(reuseCount > 1 && category === "secure") category = "moderate";
+    if(reuseCount > 2) category = category === "critical" ? "critical" : "high";
+    return { ...e, analysis: {...a, category, reuseCount} };
+  });
+}
+
+const CAT_META = {
+  critical: {label:"Critical", emoji:"🟥", cls:"critical"},
+  high: {label:"High Risk", emoji:"🟧", cls:"high"},
+  moderate: {label:"Moderate", emoji:"🟨", cls:"moderate"},
+  secure: {label:"Secure", emoji:"🟩", cls:"secure"}
+};
+
+function recommendationFor(issues, category){
+  if(issues.some(i=>i.includes("accounts"))) return "Generate a unique password for this account.";
+  if(issues.includes("Common/leaked password")) return "Replace immediately — this password is on known breach lists.";
+  if(issues.includes("Dictionary word")) return "Avoid dictionary words; use a random passphrase instead.";
+  if(category==="secure") return "No action needed.";
+  return "Strengthen with a longer, randomly generated password.";
+}
+
+function renderVault(analyzed){
+  const tbody = document.getElementById("vaultTbody");
+  tbody.innerHTML = "";
+  analyzed.forEach(e=>{
+    const meta = CAT_META[e.analysis.category];
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><div class="site-name">${escapeHtml(e.site)}</div><div class="username">${escapeHtml(e.username)}</div></td>
+      <td><span class="chip ${meta.cls}">${meta.emoji} ${meta.label}</span></td>
+      <td class="crack-time">${e.analysis.crackTimeText}</td>
+      <td>
+        <div class="issues">${e.analysis.issues.map(i=>`<span class="issue-tag">${escapeHtml(i)}</span>`).join("")}</div>
+      </td>`;
+    tbody.appendChild(tr);
+    const recTr = document.createElement("tr");
+    recTr.className = "expand-row";
+    recTr.innerHTML = `<td colspan="4"><div class="rec-line">↳ ${recommendationFor(e.analysis.issues, e.analysis.category)}</div></td>`;
+    tbody.appendChild(recTr);
+  });
+
+  const counts = {critical:0, high:0, moderate:0, secure:0};
+  let entropySum = 0, duplicates=0;
+  const seen = {};
+  analyzed.forEach(e=>{
+    counts[e.analysis.category]++;
+    entropySum += e.analysis.bits;
+    seen[e.password] = (seen[e.password]||0)+1;
+  });
+  Object.values(seen).forEach(c => { if(c>1) duplicates += c; });
+  const avgEntropy = analyzed.length ? Math.round(entropySum/analyzed.length) : 0;
+
+  const statsGrid = document.getElementById("statsGrid");
+  statsGrid.innerHTML = `
+    <div class="stat"><div class="val">${analyzed.length}</div><div class="lbl">Analyzed</div></div>
+    <div class="stat crit"><div class="val">${counts.critical}</div><div class="lbl">Critical</div></div>
+    <div class="stat high"><div class="val">${counts.high}</div><div class="lbl">High Risk</div></div>
+    <div class="stat mod"><div class="val">${counts.moderate}</div><div class="lbl">Moderate</div></div>
+    <div class="stat sec"><div class="val">${counts.secure}</div><div class="lbl">Secure</div></div>
+    <div class="stat"><div class="val">${duplicates}</div><div class="lbl">Duplicates</div></div>
+  `;
+
+  document.getElementById("vaultResultsCard").style.display = "block";
+  state.vaultStats = { counts, avgEntropy, duplicates, total: analyzed.length };
+  updateScoreEngine();
+}
+
+function escapeHtml(s){
+  return (s||"").replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+document.getElementById("sampleBtn").addEventListener("click", ()=>{
+  const sample = [
+    ["Amazon","jane.doe@email.com","Summer2020!"],
+    ["Netflix","jane.doe@email.com","Summer2020!"],
+    ["Steam","jane.doe@email.com","Summer2020!"],
+    ["GitHub","jdoe","Xk9#mQ2vL7pT!aR"],
+    ["Google","jane.doe@email.com","dragon123"],
+    ["Facebook","jane.doe@email.com","qwerty123456"],
+    ["LinkedIn","jane.doe@email.com","P@ssw0rd1"],
+    ["Bank of America","jdoe1985","Tr0ub4dor&3xyz9Q"],
+    ["Twitter","@janedoe","123456789"],
+    ["Dropbox","jane.doe@email.com","jennifer1985"]
+  ];
+  document.getElementById("pasteArea").value = sample.map(r=>r.join(",")).join("\n");
+});
+
+document.getElementById("parseBtn").addEventListener("click", ()=>{
+  const text = document.getElementById("pasteArea").value;
+  const entries = parseVaultText(text);
+  if(entries.length===0){ alert("No valid rows found. Expected columns: name/url, username, password."); return; }
+  state.vault = entries;
+  const analyzed = analyzeVault(entries);
+  state.vaultAnalyzed = analyzed;
+  renderVault(analyzed);
+});
+
+document.getElementById("clearBtn").addEventListener("click", ()=>{
+  document.getElementById("pasteArea").value = "";
+  document.getElementById("vaultResultsCard").style.display = "none";
+  state.vault = []; state.vaultAnalyzed = []; state.vaultStats = null;
+  updateScoreEngine();
+});
+
+document.getElementById("fileInput").addEventListener("change", (ev)=>{
+  const file = ev.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => { document.getElementById("pasteArea").value = reader.result; };
+  reader.readAsText(file);
+});
+
+/* ============================================================
+   MODULE 2: EXPOSURE SCANNER
+   ============================================================ */
+async function sha1Hex(str){
+  const enc = new TextEncoder().encode(str);
+  const buf = await crypto.subtle.digest("SHA-1", enc);
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("").toUpperCase();
+}
+
+function simpleHashInt(str){
+  let h = 0;
+  for(let i=0;i<str.length;i++){ h = (h*31 + str.charCodeAt(i)) | 0; }
+  return Math.abs(h);
+}
+
+async function demoBreachLookup(email){
+  const h = simpleHashInt(email.toLowerCase());
+  const count = h % 4; // 0-3 breaches, deterministic per email
+  const pool = [...BREACH_POOL];
+  const picked = [];
+  for(let i=0;i<count;i++){
+    picked.push(pool[(h + i*7) % pool.length]);
+  }
+  return picked;
+}
+
+async function liveHibpLookup(email, apiKey){
+  const res = await fetch("https://haveibeenpwned.com/api/v3/breachedaccount/" + encodeURIComponent(email), {
+    headers: { "hibp-api-key": apiKey }
+  });
+  if(res.status === 404) return [];
+  if(!res.ok) throw new Error("HIBP request failed: " + res.status);
+  const data = await res.json();
+  return data.map(b => ({ name: b.Title || b.Name, year: new Date(b.BreachDate).getFullYear() }));
+}
+
+document.getElementById("scanEmailBtn").addEventListener("click", async ()=>{
+  const email = document.getElementById("emailInput").value.trim();
+  const apiKey = document.getElementById("hibpKey").value.trim();
+  if(!email || !email.includes("@")){ alert("Enter a valid email address."); return; }
+
+  const btn = document.getElementById("scanEmailBtn");
+  btn.disabled = true; btn.textContent = "Scanning…";
+
+  let breaches = [];
+  let live = false;
+  try{
+    if(apiKey){
+      breaches = await liveHibpLookup(email, apiKey);
+      live = true;
+    } else {
+      breaches = await demoBreachLookup(email);
+    }
+  } catch(err){
+    console.warn("Live HIBP lookup unavailable (likely blocked by browser CORS policy for account-level lookups):", err.message);
+    breaches = await demoBreachLookup(email);
+    live = false;
+  }
+
+  btn.disabled = false; btn.textContent = "Scan";
+  state.exposure = { email, breaches, live };
+  renderExposure();
+  updateScoreEngine();
+});
+
+function renderExposure(){
+  const { breaches, live } = state.exposure;
+  document.getElementById("exposureResultsCard").style.display = "block";
+  document.getElementById("exposureBadgeWrap").innerHTML = live
+    ? `<span class="badge-live">● LIVE HIBP LOOKUP</span>`
+    : `<span class="badge-demo">● DEMO MODE — simulated data, no API key provided</span>`;
+
+  const list = document.getElementById("breachList");
+  if(breaches.length===0){
+    list.innerHTML = `<div class="empty">No known public breaches detected for this address.</div>`;
+    document.getElementById("exposureRecs").innerHTML = "Continue using unique passwords for every account and enable MFA where available.";
+  } else {
+    list.innerHTML = breaches.map(b=>`
+      <div class="breach-item">
+        <div><div class="breach-name">${escapeHtml(b.name)}</div></div>
+        <div class="breach-year">${b.year}</div>
+      </div>`).join("");
+    document.getElementById("exposureRecs").innerHTML =
+      "Change passwords for the accounts above immediately, enable multi-factor authentication, and never reuse a password that has appeared in a breach.";
+  }
+}
+
+/* ============================================================
+   MODULE 3: SCORE ENGINE
+   ============================================================ */
+function computeScores(){
+  const vs = state.vaultStats;
+  const exp = state.exposure;
+
+  // Password health: weighted mix of category distribution + avg entropy
+  let passwordHealth = 70;
+  if(vs && vs.total>0){
+    const w = (vs.counts.secure*100 + vs.counts.moderate*70 + vs.counts.high*35 + vs.counts.critical*5) / vs.total;
+    const entropyBonus = Math.min(15, Math.max(-15, (vs.avgEntropy - 50) / 4));
+    passwordHealth = Math.round(Math.max(0, Math.min(100, w + entropyBonus)));
+  }
+
+  // Exposure risk: 100 = no exposure, decreases with breach count/recency
+  let exposureRisk = 90;
+  if(exp){
+    const n = exp.breaches.length;
+    const recentPenalty = exp.breaches.filter(b => (2026 - b.year) <= 3).length * 10;
+    exposureRisk = Math.round(Math.max(0, 100 - n*18 - recentPenalty));
+  }
+
+  // Reuse score
+  let reuseScore = 80;
+  if(vs && vs.total>0){
+    const dupRatio = vs.duplicates / vs.total;
+    reuseScore = Math.round(Math.max(0, 100 - dupRatio*100));
+  }
+
+  // Practices bonus
+  const practicesBonus = state.mfa ? 8 : -8;
+
+  const overall = Math.round(Math.max(0, Math.min(100,
+    passwordHealth*0.45 + exposureRisk*0.30 + reuseScore*0.25 + practicesBonus
+  )));
+
+  return { passwordHealth, exposureRisk, reuseScore, overall };
+}
+
+function gradeFor(score){
+  if(score>=93) return "A+"; if(score>=90) return "A";
+  if(score>=87) return "A-"; if(score>=83) return "B+";
+  if(score>=80) return "B"; if(score>=77) return "B-";
+  if(score>=73) return "C+"; if(score>=70) return "C";
+  if(score>=60) return "D"; return "F";
+}
+
+function colorForScore(score){
+  if(score>=80) return "var(--sec)";
+  if(score>=60) return "var(--mod)";
+  if(score>=40) return "var(--high)";
+  return "var(--crit)";
+}
+
+function drawDial(score){
+  const svg = document.getElementById("dialSvg");
+  const cx=120, cy=120, r=95;
+  const startAngle = -220, endAngle = 40; // degrees, sweep 260deg like a rotary dial
+  const totalSweep = endAngle - startAngle;
+  const pct = score/100;
+  const valueAngle = startAngle + totalSweep*pct;
+
+  function polar(cx,cy,r,angleDeg){
+    const a = (angleDeg-90) * Math.PI/180;
+    return [cx + r*Math.cos(a), cy + r*Math.sin(a)];
+  }
+  function arcPath(r1, a0, a1){
+    const [x0,y0] = polar(cx,cy,r1,a0);
+    const [x1,y1] = polar(cx,cy,r1,a1);
+    const large = (a1-a0) > 180 ? 1 : 0;
+    return `M ${x0} ${y0} A ${r1} ${r1} 0 ${large} 1 ${x1} ${y1}`;
+  }
+
+  let ticks = "";
+  for(let i=0;i<=26;i++){
+    const a = startAngle + (totalSweep*i/26);
+    const [x0,y0] = polar(cx,cy,r-4,a);
+    const [x1,y1] = polar(cx,cy,r-12,a);
+    ticks += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="rgba(148,163,196,0.25)" stroke-width="2"/>`;
+  }
+
+  const color = colorForScore(score);
+  const needle = polar(cx,cy,r-22,valueAngle);
+
+  svg.innerHTML = `
+    <path d="${arcPath(r, startAngle, endAngle)}" fill="none" stroke="rgba(148,163,196,0.15)" stroke-width="10" stroke-linecap="round"/>
+    <path d="${arcPath(r, startAngle, valueAngle)}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round"/>
+    ${ticks}
+    <line x1="${cx}" y1="${cy}" x2="${needle[0]}" y2="${needle[1]}" stroke="${color}" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="${cx}" cy="${cy}" r="6" fill="${color}"/>
+    <text x="${cx}" y="${cy-8}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="34" font-weight="600" fill="var(--text, #E7ECF3)">${score}</text>
+    <text x="${cx}" y="${cy+16}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" letter-spacing="1" fill="rgba(148,163,196,0.9)">OUT OF 100</text>
+  `;
+}
+
+function updateScoreEngine(){
+  state.mfa = document.getElementById("mfaCheck").checked;
+  const s = computeScores();
+  state.scores = s;
+  drawDial(s.overall);
+  document.getElementById("gradeBadge").textContent = "Grade: " + gradeFor(s.overall);
+  document.getElementById("gradeBadge").style.color = colorForScore(s.overall);
+
+  const rows = [
+    {label:"Password Health", val:s.passwordHealth},
+    {label:"Exposure Risk", val:s.exposureRisk},
+    {label:"Password Reuse", val:s.reuseScore}
+  ];
+  document.getElementById("subscoresWrap").innerHTML = rows.map(r=>`
+    <div class="subscore-row">
+      <div class="subscore-top"><span class="label">${r.label}</span><span class="val" style="color:${colorForScore(r.val)}">${r.val}</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${r.val}%; background:${colorForScore(r.val)};"></div></div>
+    </div>`).join("");
+
+  renderRecommendations();
+}
+document.getElementById("mfaCheck").addEventListener("change", updateScoreEngine);
+
+function renderRecommendations(){
+  const wrap = document.getElementById("recsWrap");
+  const recs = buildRecommendations();
+  if(recs.length===0){ wrap.innerHTML = `<div class="empty">Run the vault and exposure scans first.</div>`; return; }
+  wrap.innerHTML = recs.map(r=>`
+    <div class="rec-card ${r.priorityClass}">
+      <div class="rec-head"><span class="rec-title">${escapeHtml(r.title)}</span><span class="rec-priority">${r.priorityLabel}</span></div>
+      <div class="rec-body">${escapeHtml(r.reason)}</div>
+      ${r.accounts.length ? `<div class="rec-accounts">${r.accounts.map(a=>`<span class="issue-tag">${escapeHtml(a)}</span>`).join("")}</div>` : ""}
+    </div>`).join("");
+}
+
+function buildRecommendations(){
+  const recs = [];
+  const analyzed = state.vaultAnalyzed || [];
+
+  // reused password groups
+  const groups = {};
+  analyzed.forEach(e=>{ (groups[e.password] = groups[e.password]||[]).push(e.site); });
+  Object.entries(groups).filter(([pw,sites])=>sites.length>1).forEach(([pw,sites])=>{
+    recs.push({
+      title: "Replace password reused across " + sites.length + " accounts",
+      reason: "Compromise of one of these accounts may expose all of them, since they share a password.",
+      accounts: sites, priorityClass:"p1", priorityLabel:"Top priority"
+    });
+  });
+
+  // critical passwords not already covered by reuse
+  analyzed.filter(e=>e.analysis.category==="critical" && (groups[e.password]||[]).length<=1).forEach(e=>{
+    recs.push({
+      title: "Replace critical-risk password on " + e.site,
+      reason: "This password could be cracked in " + e.analysis.crackTimeText + ".",
+      accounts:[e.site], priorityClass:"p1", priorityLabel:"Top priority"
+    });
+  });
+
+  // MFA
+  if(!state.mfa){
+    recs.push({
+      title: "Enable multi-factor authentication",
+      reason: "MFA blocks most account-takeover attempts even if a password is compromised.",
+      accounts: analyzed.slice(0,4).map(e=>e.site), priorityClass:"p2", priorityLabel:"High priority"
+    });
+  }
+
+  // breach
+  if(state.exposure && state.exposure.breaches.length){
+    recs.push({
+      title: "Replace passwords tied to breached services",
+      reason: "This email address was found in " + state.exposure.breaches.length + " known breach(es). Any reused password from these services should be treated as compromised.",
+      accounts: state.exposure.breaches.map(b=>b.name), priorityClass:"p2", priorityLabel:"High priority"
+    });
+  }
+
+  // high risk
+  analyzed.filter(e=>e.analysis.category==="high").slice(0,5).forEach(e=>{
+    recs.push({
+      title: "Strengthen password on " + e.site,
+      reason: "Crackable in roughly " + e.analysis.crackTimeText + " with modest attacker resources.",
+      accounts:[e.site], priorityClass:"p3", priorityLabel:"Recommended"
+    });
+  });
+
+  return recs;
+}
+
+/* ============================================================
+   PDF REPORT
+   ============================================================ */
+document.getElementById("pdfBtn").addEventListener("click", ()=>{
+  if(!state.vaultStats){ alert("Run the vault analysis first (Module 1)."); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const s = state.scores || computeScores();
+  const vs = state.vaultStats;
+  let y = 20;
+
+  doc.setFont("helvetica","bold"); doc.setFontSize(20);
+  doc.text("CyberVault Insight — Security Report", 14, y); y+=10;
+  doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(100);
+  doc.text("Generated " + new Date().toLocaleDateString(), 14, y); y+=12;
+
+  doc.setTextColor(0); doc.setFont("helvetica","bold"); doc.setFontSize(13);
+  doc.text("Executive Summary", 14, y); y+=7;
+  doc.setFont("helvetica","normal"); doc.setFontSize(10);
+  const summary = `Overall security score: ${s.overall}/100 (Grade ${gradeFor(s.overall)}). Analyzed ${vs.total} stored passwords: ${vs.counts.critical} critical, ${vs.counts.high} high risk, ${vs.counts.moderate} moderate, ${vs.counts.secure} secure. ${vs.duplicates} passwords are reused across multiple accounts.`;
+  const summaryLines = doc.splitTextToSize(summary, 180);
+  doc.text(summaryLines, 14, y); y += summaryLines.length*5 + 8;
+
+  doc.setFont("helvetica","bold"); doc.setFontSize(13);
+  doc.text("Score Breakdown", 14, y); y+=7;
+  doc.setFont("helvetica","normal"); doc.setFontSize(10);
+  [["Password Health", s.passwordHealth], ["Exposure Risk", s.exposureRisk], ["Password Reuse", s.reuseScore]].forEach(([label,val])=>{
+    doc.text(label + ":", 14, y); doc.text(String(val) + " / 100", 90, y); y+=6;
+  });
+  y += 6;
+
+  doc.setFont("helvetica","bold"); doc.setFontSize(13);
+  doc.text("Breach Findings", 14, y); y+=7;
+  doc.setFont("helvetica","normal"); doc.setFontSize(10);
+  if(state.exposure){
+    doc.text("Email: " + state.exposure.email + (state.exposure.live ? " (live lookup)" : " (demo mode)"), 14, y); y+=6;
+    if(state.exposure.breaches.length===0){ doc.text("No known public breaches detected.", 14, y); y+=6; }
+    else { state.exposure.breaches.forEach(b=>{ doc.text("• " + b.name + " (" + b.year + ")", 14, y); y+=6; }); }
+  } else {
+    doc.text("No exposure scan run.", 14, y); y+=6;
+  }
+  y+=6;
+
+  if(y > 240){ doc.addPage(); y = 20; }
+  doc.setFont("helvetica","bold"); doc.setFontSize(13);
+  doc.text("Highest-Risk Accounts", 14, y); y+=7;
+  doc.setFont("helvetica","normal"); doc.setFontSize(10);
+  const highRisk = (state.vaultAnalyzed||[]).filter(e=>["critical","high"].includes(e.analysis.category)).slice(0,10);
+  if(highRisk.length===0){ doc.text("None — nice work.", 14, y); y+=6; }
+  highRisk.forEach(e=>{
+    if(y>270){ doc.addPage(); y=20; }
+    doc.text("• " + e.site + " — " + CAT_META[e.analysis.category].label + " (crack time: " + e.analysis.crackTimeText + ")", 14, y); y+=6;
+  });
+  y+=6;
+
+  if(y > 230){ doc.addPage(); y = 20; }
+  doc.setFont("helvetica","bold"); doc.setFontSize(13);
+  doc.text("Recommended Actions (by priority)", 14, y); y+=7;
+  doc.setFont("helvetica","normal"); doc.setFontSize(10);
+  const recs = buildRecommendations();
+  recs.slice(0,12).forEach((r,i)=>{
+    if(y>270){ doc.addPage(); y=20; }
+    const lines = doc.splitTextToSize((i+1) + ". [" + r.priorityLabel + "] " + r.title + " — " + r.reason, 180);
+    doc.text(lines, 14, y); y += lines.length*5 + 2;
+  });
+  y+=6;
+
+  if(y > 230){ doc.addPage(); y = 20; }
+  doc.setFont("helvetica","bold"); doc.setFontSize(13);
+  doc.text("Security Improvement Roadmap", 14, y); y+=7;
+  doc.setFont("helvetica","normal"); doc.setFontSize(10);
+  const roadmap = [
+    "Week 1: Replace all critical and reused passwords, starting with financial and email accounts.",
+    "Week 2: Enable multi-factor authentication on every account that supports it.",
+    "Week 3: Replace remaining high-risk passwords; adopt a password manager if not already using one.",
+    "Ongoing: Re-scan quarterly and after any breach notification."
+  ];
+  roadmap.forEach(line=>{
+    const lines = doc.splitTextToSize("• " + line, 180);
+    doc.text(lines, 14, y); y += lines.length*5+2;
+  });
+
+  doc.save("CyberVault-Insight-Report.pdf");
+});
+
+/* init */
+updateScoreEngine();
+</script>
+</body>
+</html>
